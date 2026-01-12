@@ -1,25 +1,26 @@
 <!--
 Sync Impact Report - Constitution Update
-Version: 0.0.0 → 1.0.0 (Initial Constitution)
-Date: 2025-12-12
+Version: 1.0.0 → 1.1.0 (Added Declarative Programming Principle)
+Date: 2025-12-19
 
 Modified Principles:
-  - NEW: I. Domain-Driven Design (DDD)
-  - NEW: II. Hexagonal Architecture (Ports & Adapters)
-  - NEW: III. Reactive-First Development
-  - NEW: IV. Domain Purity (NON-NEGOTIABLE)
-  - NEW: V. Bounded Contexts & Schema Isolation
-  - NEW: VI. Event-Driven Communication
-  - NEW: VII. Test-Driven Development
+  - NEW: VIII. Declarative Over Imperative Code
 
-Added Sections:
-  - Architectural Constraints
-  - Development Workflow
+Impact Analysis:
+  - Affects code generation patterns in all layers
+  - Requires DSL adoption for repositories, specifications, and builders
+  - Enhances code readability, maintainability, and type safety
 
 Templates Status:
-  ✅ plan-template.md - Compatible (Constitution Check placeholder ready)
-  ✅ spec-template.md - Compatible (User Stories align with DDD bounded contexts)
-  ✅ tasks-template.md - Compatible (Phase structure supports hexagonal layers)
+  ✅ plan-template.md - Compatible (Constitution Check will validate principle VIII)
+  ✅ spec-template.md - Compatible (Functional requirements can specify declarative patterns)
+  ✅ tasks-template.md - Compatible (Tasks will implement declarative patterns)
+
+Previous Updates:
+  Version: 0.0.0 → 1.0.0 (Initial Constitution) - 2025-12-12
+  - Initial 7 core principles established
+  - Architectural Constraints defined
+  - Development Workflow documented
 
 Follow-up TODOs:
   - None - All placeholders filled
@@ -132,6 +133,74 @@ Tests MUST be written at all three layers: domain (unit), application (integrati
 
 **Rationale:** Multi-layer testing ensures business logic correctness (domain), workflow orchestration (application), and integration reliability (infrastructure).
 
+### VIII. Declarative Over Imperative Code
+
+Code MUST prioritize **declarative patterns** over imperative implementations to maximize readability, type safety, and maintainability.
+
+**Rules:**
+- **Repository Queries**: Use type-safe DSL instead of raw SQL strings
+- **Domain Rules**: Use Specification Pattern instead of scattered if/else logic
+- **Command/Query Construction**: Use Builder DSL for complex objects
+- **Configuration**: Prefer code-based DSL over XML or imperative property files
+- **Fluent APIs**: Chain operations declaratively when expressing workflows
+
+**Application Areas:**
+
+1. **Repository Layer (Infrastructure)**
+   ```kotlin
+   // ✅ GOOD: Declarative DSL
+   val products = productRepository.findBy {
+       category equalTo categoryId
+       status equalTo ProductStatus.ACTIVE
+       orderBy { createdAt.desc() }
+       limit(20)
+   }
+
+   // ❌ BAD: Imperative SQL strings
+   val sql = "SELECT * FROM catalog.products WHERE category_id = ? AND status = ?"
+   databaseClient.sql(sql).bind(0, categoryId).bind(1, status)...
+   ```
+
+2. **Domain Specifications (Domain Layer)**
+   ```kotlin
+   // ✅ GOOD: Specification Pattern
+   val eligibleForDiscount = Active and MinPrice(100.bd) and InStock
+   if (eligibleForDiscount.isSatisfiedBy(product)) { ... }
+
+   // ❌ BAD: Imperative conditions
+   if (product.isActive && product.price.amount > 100.bd && product.stock > 0) { ... }
+   ```
+
+3. **Command Builders (Application Layer)**
+   ```kotlin
+   // ✅ GOOD: Builder DSL
+   val command = createProduct {
+       sku = "SKU-001"
+       name = "Product Name"
+       price { amount = 99.99; currency = "USD" }
+       stock = 100
+       autoGenerateSlug()
+   }
+
+   // ❌ BAD: Constructor with many parameters
+   val command = CreateProductCommand(
+       sku = "SKU-001",
+       name = "Product Name",
+       price = 99.99,
+       currency = "USD",
+       stock = 100,
+       slug = generateSlug("Product Name")
+   )
+   ```
+
+**When Imperative is Acceptable:**
+- Trivial CRUD operations where DSL adds no value
+- Performance-critical code paths where DSL overhead is measurable
+- Third-party library integration that doesn't support declarative APIs
+- **Document rationale** in code comments when choosing imperative approach
+
+**Rationale:** Declarative code expresses WHAT should happen, not HOW, making it more readable, refactorable, and less error-prone. Type-safe DSLs catch errors at compile-time rather than runtime.
+
 ## Architectural Constraints
 
 ### Repository Pattern
@@ -241,7 +310,7 @@ com.shopnow.<context>/
 ### Constitution Enforcement
 
 - All feature specifications MUST include a "Constitution Check" section
-- Code reviews MUST verify compliance with all 7 core principles
+- Code reviews MUST verify compliance with all 8 core principles
 - Violations MUST be justified in the "Complexity Tracking" section of plan.md
 - Architecture Decision Records (ADRs) required for principle deviations
 
@@ -275,4 +344,4 @@ For detailed implementation guidance during development, refer to:
 - `docs/Arquitectura-hexagonal-parte1.md` through `parte5.md` - Architecture guide
 - `.specify/templates/` - Speckit workflow templates
 
-**Version**: 1.0.0 | **Ratified**: 2025-12-12 | **Last Amended**: 2025-12-12
+**Version**: 1.1.0 | **Ratified**: 2025-12-12 | **Last Amended**: 2025-12-19
