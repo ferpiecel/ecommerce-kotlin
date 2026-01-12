@@ -1,0 +1,733 @@
+openapi: 3.0.3
+info:
+  title: ShopNow Catalog API - Products
+  description: API RESTful reactiva para gestión de productos del catálogo ShopNow
+  version: 1.0.0
+  contact:
+    name: ShopNow Team
+    email: dev@shopnow.com
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local development server
+  - url: https://api.shopnow.com/api
+    description: Production server
+
+tags:
+  - name: products
+    description: Operaciones CRUD de productos
+  - name: inventory
+    description: Gestión de inventario y stock
+  - name: search
+    description: Búsqueda y filtrado de productos
+
+paths:
+  /products:
+    get:
+      summary: Listar todos los productos
+      description: Retorna productos con paginación y filtros opcionales
+      tags: [products]
+      parameters:
+        - name: page
+          in: query
+          description: Número de página (0-indexed)
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          description: Tamaño de página
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: status
+          in: query
+          description: Filtrar por estado
+          schema:
+            $ref: '#/components/schemas/ProductStatus'
+        - name: categoryId
+          in: query
+          description: Filtrar por categoría
+          schema:
+            type: string
+            format: uuid
+        - name: featured
+          in: query
+          description: Solo productos destacados
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Lista de productos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductDTO'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+    post:
+      summary: Crear nuevo producto
+      description: Crea un producto en estado DRAFT
+      tags: [products]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProductCommand'
+      responses:
+        '201':
+          description: Producto creado exitosamente
+          headers:
+            Location:
+              description: URI del producto creado
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: SKU duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID del producto
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      summary: Obtener producto por ID
+      tags: [products]
+      responses:
+        '200':
+          description: Producto encontrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      summary: Actualizar producto
+      tags: [products]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProductCommand'
+      responses:
+        '200':
+          description: Producto actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+    delete:
+      summary: Eliminar producto (soft delete)
+      tags: [products]
+      responses:
+        '204':
+          description: Producto eliminado
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /products/{id}/activate:
+    post:
+      summary: Activar producto
+      description: Cambia estado de DRAFT a ACTIVE
+      tags: [products]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Producto activado
+        '400':
+          description: No se puede activar (ej: precio inválido)
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /products/{id}/deactivate:
+    post:
+      summary: Desactivar producto
+      description: Cambia estado de ACTIVE a INACTIVE
+      tags: [products]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Producto desactivado
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /products/{id}/price:
+    patch:
+      summary: Actualizar precio del producto
+      tags: [products]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amount, currency]
+              properties:
+                amount:
+                  type: number
+                  format: double
+                  minimum: 0.01
+                currency:
+                  type: string
+                  pattern: '^[A-Z]{3}$'
+                  example: USD
+      responses:
+        '200':
+          description: Precio actualizado
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /products/{id}/stock:
+    get:
+      summary: Consultar stock actual
+      tags: [inventory]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Stock actual
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  productId:
+                    type: string
+                    format: uuid
+                  currentStock:
+                    type: integer
+                    minimum: 0
+                  isLowStock:
+                    type: boolean
+                  threshold:
+                    type: integer
+
+    put:
+      summary: Ajustar stock manualmente
+      tags: [inventory]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [newStock]
+              properties:
+                newStock:
+                  type: integer
+                  minimum: 0
+                reason:
+                  type: string
+                  maxLength: 500
+      responses:
+        '200':
+          description: Stock ajustado
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /products/{id}/stock/reserve:
+    post:
+      summary: Reservar stock
+      description: Operación atómica para reservar unidades (usado por Orders context)
+      tags: [inventory]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity:
+                  type: integer
+                  minimum: 1
+                reservationId:
+                  type: string
+                  format: uuid
+                  description: ID de la orden/carrito que hace la reserva
+      responses:
+        '200':
+          description: Stock reservado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  reservationId:
+                    type: string
+                    format: uuid
+                  reservedQuantity:
+                    type: integer
+                  remainingStock:
+                    type: integer
+        '400':
+          description: Stock insuficiente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Conflicto de concurrencia (optimistic lock)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /products/{id}/stock/release:
+    post:
+      summary: Liberar stock reservado
+      description: Libera unidades previamente reservadas
+      tags: [inventory]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [quantity]
+              properties:
+                quantity:
+                  type: integer
+                  minimum: 1
+                reservationId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Stock liberado
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /products/search:
+    get:
+      summary: Buscar productos
+      description: Búsqueda de texto completo con filtros
+      tags: [search]
+      parameters:
+        - name: q
+          in: query
+          description: Término de búsqueda (nombre, descripción, SKU)
+          schema:
+            type: string
+            minLength: 2
+        - name: categoryId
+          in: query
+          description: Filtrar por categoría
+          schema:
+            type: string
+            format: uuid
+        - name: minPrice
+          in: query
+          description: Precio mínimo
+          schema:
+            type: number
+            format: double
+            minimum: 0
+        - name: maxPrice
+          in: query
+          description: Precio máximo
+          schema:
+            type: number
+            format: double
+        - name: inStock
+          in: query
+          description: Solo productos con stock > 0
+          schema:
+            type: boolean
+        - name: sortBy
+          in: query
+          description: Ordenar por campo
+          schema:
+            type: string
+            enum: [relevance, price_asc, price_desc, created_asc, created_desc]
+            default: relevance
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Resultados de búsqueda
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  results:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductDTO'
+                  totalResults:
+                    type: integer
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /products/featured:
+    get:
+      summary: Obtener productos destacados
+      tags: [products]
+      parameters:
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: Productos destacados
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductDTO'
+
+  /products/{id}/images:
+    get:
+      summary: Obtener imágenes del producto
+      tags: [products]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista de imágenes ordenadas por display_order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProductImageDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      summary: Agregar imagen al producto
+      tags: [products]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [imageUrl, displayOrder]
+              properties:
+                imageUrl:
+                  type: string
+                  format: uri
+                  pattern: '^https?://.*\.(jpg|jpeg|png|webp|gif)$'
+                displayOrder:
+                  type: integer
+                  minimum: 1
+      responses:
+        '201':
+          description: Imagen agregada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductImageDTO'
+        '400':
+          description: URL inválida o formato no soportado
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+components:
+  schemas:
+    ProductDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+          pattern: '^[A-Z0-9]{8,20}$'
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 2000
+        price:
+          $ref: '#/components/schemas/Money'
+        stock:
+          type: integer
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/ProductStatus'
+        categoryId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          maxLength: 255
+        featured:
+          type: boolean
+        images:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProductImageDTO'
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateProductCommand:
+      type: object
+      required: [sku, name, description, price, currency, initialStock, categoryId]
+      properties:
+        sku:
+          type: string
+          pattern: '^[A-Z0-9]{8,20}$'
+        name:
+          type: string
+          minLength: 3
+          maxLength: 255
+        description:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        price:
+          type: number
+          format: double
+          minimum: 0.01
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: USD
+        initialStock:
+          type: integer
+          minimum: 0
+        categoryId:
+          type: string
+          format: uuid
+        slug:
+          type: string
+          description: Auto-generado si no se provee
+          maxLength: 255
+
+    UpdateProductCommand:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 255
+        description:
+          type: string
+          minLength: 10
+          maxLength: 2000
+        categoryId:
+          type: string
+          format: uuid
+
+    ProductImageDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        productId:
+          type: string
+          format: uuid
+        imageUrl:
+          type: string
+          format: uri
+        displayOrder:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount:
+          type: number
+          format: double
+          minimum: 0
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+          example: USD
+
+    ProductStatus:
+      type: string
+      enum: [DRAFT, ACTIVE, INACTIVE, DELETED]
+      description: |
+        - DRAFT: Creado pero no visible
+        - ACTIVE: Visible y disponible
+        - INACTIVE: Temporalmente oculto
+        - DELETED: Eliminado (soft delete)
+
+    ErrorResponse:
+      type: object
+      required: [timestamp, status, error, message, path]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        message:
+          type: string
+        path:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+  responses:
+    BadRequest:
+      description: Request inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Conflict:
+      description: Conflicto de concurrencia o duplicado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []

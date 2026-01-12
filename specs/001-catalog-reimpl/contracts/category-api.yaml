@@ -1,0 +1,548 @@
+openapi: 3.0.3
+info:
+  title: ShopNow Catalog API - Categories
+  description: API RESTful reactiva para gestión de categorías jerárquicas del catálogo ShopNow
+  version: 1.0.0
+  contact:
+    name: ShopNow Team
+    email: dev@shopnow.com
+
+servers:
+  - url: http://localhost:8080/api
+    description: Local development server
+  - url: https://api.shopnow.com/api
+    description: Production server
+
+tags:
+  - name: categories
+    description: Operaciones CRUD de categorías
+  - name: hierarchy
+    description: Navegación de jerarquía de categorías
+
+paths:
+  /categories:
+    get:
+      summary: Listar todas las categorías
+      description: Retorna categorías con paginación opcional
+      tags: [categories]
+      parameters:
+        - name: page
+          in: query
+          description: Número de página (0-indexed)
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          description: Tamaño de página
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: depth
+          in: query
+          description: Filtrar por nivel de profundidad
+          schema:
+            type: integer
+            minimum: 0
+        - name: parentId
+          in: query
+          description: Filtrar por categoría padre (null para raíz)
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Lista de categorías
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryDTO'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+    post:
+      summary: Crear nueva categoría
+      tags: [categories]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCategoryCommand'
+      responses:
+        '201':
+          description: Categoría creada exitosamente
+          headers:
+            Location:
+              description: URI de la categoría creada
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: Slug duplicado o ciclo detectado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /categories/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        description: ID de la categoría
+        schema:
+          type: string
+          format: uuid
+
+    get:
+      summary: Obtener categoría por ID
+      tags: [categories]
+      responses:
+        '200':
+          description: Categoría encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      summary: Actualizar categoría
+      tags: [categories]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateCategoryCommand'
+      responses:
+        '200':
+          description: Categoría actualizada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryDTO'
+        '400':
+          description: Datos inválidos o ciclo detectado
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Slug duplicado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Eliminar categoría
+      description: Solo si no tiene subcategorías ni productos asignados
+      tags: [categories]
+      responses:
+        '204':
+          description: Categoría eliminada
+        '400':
+          description: Categoría tiene subcategorías o productos asignados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                timestamp: '2025-12-19T10:00:00Z'
+                status: 400
+                error: Bad Request
+                message: Cannot delete category with 5 products assigned. Reassign products first.
+                path: /api/categories/123e4567-e89b-12d3-a456-426614174000
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /categories/{id}/path:
+    get:
+      summary: Obtener ruta completa de la categoría
+      description: Retorna el camino desde la raíz hasta la categoría actual
+      tags: [hierarchy]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Ruta de la categoría
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryPathDTO'
+              example:
+                categoryId: 123e4567-e89b-12d3-a456-426614174003
+                path:
+                  - id: 123e4567-e89b-12d3-a456-426614174000
+                    name: Electrónica
+                    depth: 0
+                  - id: 123e4567-e89b-12d3-a456-426614174001
+                    name: Computadoras
+                    depth: 1
+                  - id: 123e4567-e89b-12d3-a456-426614174003
+                    name: Laptops
+                    depth: 2
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /categories/{id}/descendants:
+    get:
+      summary: Obtener todas las subcategorías descendientes
+      description: Retorna todas las subcategorías recursivamente (hijos, nietos, etc.)
+      tags: [hierarchy]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: maxDepth
+          in: query
+          description: Profundidad máxima relativa a la categoría actual
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 10
+      responses:
+        '200':
+          description: Subcategorías descendientes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryDTO'
+              example:
+                - id: 123e4567-e89b-12d3-a456-426614174001
+                  name: Computadoras
+                  description: Computadoras de escritorio y portátiles
+                  parentId: 123e4567-e89b-12d3-a456-426614174000
+                  depth: 1
+                  slug: computadoras
+                  productCount: 150
+                - id: 123e4567-e89b-12d3-a456-426614174003
+                  name: Laptops
+                  description: Computadoras portátiles
+                  parentId: 123e4567-e89b-12d3-a456-426614174001
+                  depth: 2
+                  slug: laptops
+                  productCount: 80
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /categories/{id}/children:
+    get:
+      summary: Obtener subcategorías directas (hijos inmediatos)
+      tags: [hierarchy]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: ID de la categoría padre
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Subcategorías directas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryDTO'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /categories/{id}/products:
+    get:
+      summary: Obtener productos de una categoría
+      tags: [hierarchy]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: includeDescendants
+          in: query
+          description: Incluir productos de subcategorías
+          schema:
+            type: boolean
+            default: false
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: Productos de la categoría
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categoryId:
+                    type: string
+                    format: uuid
+                  categoryName:
+                    type: string
+                  products:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProductSummaryDTO'
+                  totalProducts:
+                    type: integer
+                  page:
+                    type: integer
+                  pageSize:
+                    type: integer
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /categories/roots:
+    get:
+      summary: Obtener categorías raíz (nivel 0)
+      description: Retorna categorías sin padre (top-level)
+      tags: [hierarchy]
+      responses:
+        '200':
+          description: Categorías raíz
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CategoryDTO'
+
+  /products/{productId}/category:
+    put:
+      summary: Asignar producto a categoría
+      tags: [categories]
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [categoryId]
+              properties:
+                categoryId:
+                  type: string
+                  format: uuid
+      responses:
+        '200':
+          description: Categoría asignada exitosamente
+        '404':
+          description: Producto o categoría no encontrada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    CategoryDTO:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 1000
+          nullable: true
+        parentId:
+          type: string
+          format: uuid
+          nullable: true
+          description: null para categorías raíz
+        depth:
+          type: integer
+          minimum: 0
+          description: Nivel en la jerarquía (0 = raíz)
+        slug:
+          type: string
+          maxLength: 255
+        productCount:
+          type: integer
+          minimum: 0
+          description: Número de productos directamente asignados
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    CreateCategoryCommand:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 1000
+        parentId:
+          type: string
+          format: uuid
+          nullable: true
+          description: null para crear categoría raíz
+        slug:
+          type: string
+          description: Auto-generado si no se provee
+          maxLength: 255
+          pattern: '^[a-z0-9-]+$'
+
+    UpdateCategoryCommand:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 255
+        description:
+          type: string
+          maxLength: 1000
+        parentId:
+          type: string
+          format: uuid
+          nullable: true
+          description: Cambiar categoría padre (validación de ciclos)
+
+    CategoryPathDTO:
+      type: object
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        path:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              name:
+                type: string
+              depth:
+                type: integer
+          description: Lista desde la raíz hasta la categoría actual
+
+    ProductSummaryDTO:
+      type: object
+      description: Versión resumida de ProductDTO para listados
+      properties:
+        id:
+          type: string
+          format: uuid
+        sku:
+          type: string
+        name:
+          type: string
+        price:
+          type: object
+          properties:
+            amount:
+              type: number
+              format: double
+            currency:
+              type: string
+        stock:
+          type: integer
+        status:
+          type: string
+          enum: [DRAFT, ACTIVE, INACTIVE, DELETED]
+        thumbnailUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: Primera imagen del producto (display_order = 1)
+
+    ErrorResponse:
+      type: object
+      required: [timestamp, status, error, message, path]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        message:
+          type: string
+        path:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+
+  responses:
+    BadRequest:
+      description: Request inválido
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []
