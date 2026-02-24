@@ -36,3 +36,20 @@ build/
 ### VS Code ###
 .vscode/
 bin/
+
+### Gradle ###
+out/
+*.class
+*.jar
+*.log
+
+### Environment ###
+.env*
+!.env.example
+
+### OS ###
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+nul

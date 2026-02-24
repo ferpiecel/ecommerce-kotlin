@@ -1,5 +1,6 @@
 package com.shopnow.catalog.domain.repository
 
+import com.shopnow.catalog.application.dto.SearchCriteria
 import com.shopnow.catalog.domain.model.Product
 import kotlinx.coroutines.flow.Flow
 import java.util.*
@@ -19,7 +20,9 @@ interface ProductRepository {
     suspend fun findByCategory(categoryId: UUID, page: Int = 0, size: Int = 20): Flow<Product>
     suspend fun findFeatured(page: Int = 0, size: Int = 20): Flow<Product>
     suspend fun searchByName(query: String, page: Int = 0, size: Int = 20): Flow<Product>
+    suspend fun search(criteria: SearchCriteria): Flow<Product>
     suspend fun delete(id: UUID)
     suspend fun existsBySku(sku: String): Boolean
     suspend fun existsBySlug(slug: String): Boolean
 }
+

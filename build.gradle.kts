@@ -13,6 +13,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.spring") version "2.1.0"
     id("org.jetbrains.kotlin.plugin.jpa") version "2.1.0"
     id("org.flywaydb.flyway") version "10.21.0"
+    id("io.gitlab.arturbosch.detekt") version "1.23.7"
 }
 
 group = "com.shopnow"
@@ -87,6 +88,9 @@ dependencies {
     // Actuator for monitoring
     implementation("org.springframework.boot:spring-boot-starter-actuator")
 
+    // MinIO - S3-compatible object storage
+    implementation("io.minio:minio:8.5.17")
+
     // Testing
     testImplementation("org.springframework.boot:spring-boot-starter-test") {
         exclude(group = "org.junit.vintage", module = "junit-vintage-engine")
@@ -118,6 +122,13 @@ dependencyManagement {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+}
+
+// T198 - Detekt static analysis
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(files("$projectDir/detekt.yml"))
+    source.setFrom(files("$projectDir/src/main/kotlin"))
 }
 
 // Flyway configuration

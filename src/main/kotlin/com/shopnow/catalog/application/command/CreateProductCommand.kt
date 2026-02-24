@@ -1,19 +1,17 @@
 package com.shopnow.catalog.application.command
 
+import jakarta.validation.constraints.Min
+import jakarta.validation.constraints.NotBlank
+import jakarta.validation.constraints.Positive
 import java.util.*
 
-/**
- * Create Product Command
- *
- * Command object for creating a new product.
- */
 data class CreateProductCommand(
-    val sku: String,
-    val name: String,
-    val description: String?,
-    val price: Double,
+    @field:NotBlank val sku: String,
+    @field:NotBlank val name: String,
+    @field:NotBlank val description: String,
+    @field:Positive val price: Double,
     val currency: String = "USD",
-    val initialStock: Int,
+    @field:Min(0) val initialStock: Int,
     val categoryId: UUID,
-    val slug: String
+    val slug: String? = null
 )

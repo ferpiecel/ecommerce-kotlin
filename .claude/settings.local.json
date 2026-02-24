@@ -3,7 +3,12 @@
     "allow": [
       "Bash(mkdir:*)",
       "Bash(docker-compose ps:*)",
-      "Bash(docker-compose up:*)"
+      "Bash(docker-compose up:*)",
+      "Bash(./gradlew.bat compileKotlin:*)",
+      "Bash(./gradlew.bat test:*)",
+      "Bash(cd /c/Users/ferna/projects/ecommerce-kotlin && powershell.exe -File \".specify/scripts/powershell/check-prerequisites.ps1\" -Json -RequireTasks -IncludeTasks 2>&1)",
+      "Bash(grep:*)",
+      "Bash(cd:*)"
     ],
     "deny": [],
     "ask": []

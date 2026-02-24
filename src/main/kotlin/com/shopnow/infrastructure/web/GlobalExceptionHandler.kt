@@ -4,6 +4,7 @@ import com.shopnow.shared.kernel.domain.BusinessRuleViolationException
 import com.shopnow.shared.kernel.domain.EntityNotFoundException
 import com.shopnow.shared.kernel.domain.InvalidStateException
 import com.shopnow.shared.kernel.domain.InsufficientStockException
+import com.shopnow.shared.kernel.domain.OptimisticLockConflictException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -57,6 +58,17 @@ class GlobalExceptionHandler {
             status = HttpStatus.CONFLICT.value(),
             error = "Insufficient Stock",
             message = ex.message ?: "Insufficient stock",
+            timestamp = Instant.now()
+        )
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse)
+    }
+
+    @ExceptionHandler(OptimisticLockConflictException::class)
+    fun handleOptimisticLockConflict(ex: OptimisticLockConflictException): ResponseEntity<ErrorResponse> {
+        val errorResponse = ErrorResponse(
+            status = HttpStatus.CONFLICT.value(),
+            error = "Concurrent Modification",
+            message = "${ex.message}. Please retry the operation.",
             timestamp = Instant.now()
         )
         return ResponseEntity.status(HttpStatus.CONFLICT).body(errorResponse)

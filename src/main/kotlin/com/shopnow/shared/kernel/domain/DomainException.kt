@@ -49,3 +49,12 @@ class InsufficientStockException(
     requested: Int,
     available: Int
 ) : DomainException("Insufficient stock for product $productId. Requested: $requested, Available: $available")
+
+/**
+ * Optimistic Lock Conflict Exception
+ * Thrown when a concurrent modification is detected via version mismatch.
+ */
+class OptimisticLockConflictException(
+    entityType: String,
+    entityId: Any
+) : DomainException("Optimistic lock conflict for $entityType with id $entityId - concurrent modification detected")

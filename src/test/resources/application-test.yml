@@ -1,0 +1,39 @@
+spring:
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+    baseline-version: 0
+    validate-on-migrate: true
+    schemas:
+      - catalog
+      - identity
+      - shopping
+      - orders
+      - payment
+      - shipping
+      - promotion
+      - partner
+      - notification
+      - audit
+      - events
+
+  # Deshabilitar Redis autoconfigure para tests
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
+
+logging:
+  level:
+    root: WARN
+    com.shopnow: INFO
+    org.springframework.r2dbc: WARN
+
+shopnow:
+  storage:
+    minio:
+      endpoint: http://localhost:9000
+      access-key: minioadmin
+      secret-key: minioadmin
+      bucket: products-test

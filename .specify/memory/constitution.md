@@ -35,6 +35,7 @@ Follow-up TODOs:
 The **domain model is the heart of the system**. All business logic, rules, and behavior MUST reside in the domain layer using the ubiquitous language shared with domain experts.
 
 **Rules:**
+
 - Use **Aggregates** to enforce consistency boundaries (e.g., `Order`, `Product`, `User`)
 - Use **Value Objects** for concepts defined by attributes (e.g., `Money`, `Email`, `Address`)
 - Use **Domain Events** to represent significant business occurrences (past tense: `OrderConfirmed`, `ProductCreated`)
@@ -48,6 +49,7 @@ The **domain model is the heart of the system**. All business logic, rules, and 
 The system MUST follow strict **layered separation** with dependency inversion: Infrastructure → Application → Domain.
 
 **Rules:**
+
 - **Domain layer**: Contains only business logic (no framework dependencies)
 - **Application layer**: Orchestrates use cases, defines ports (interfaces)
 - **Infrastructure layer**: Implements adapters for REST, persistence, messaging, etc.
@@ -61,6 +63,7 @@ The system MUST follow strict **layered separation** with dependency inversion: 
 All code paths MUST be **fully reactive** using Kotlin coroutines and Flow to support high concurrency and responsiveness.
 
 **Rules:**
+
 - Use `suspend fun` for single-value asynchronous operations
 - Use `Flow<T>` for streaming collections
 - Use Spring WebFlux and R2DBC (NEVER blocking JDBC in reactive code)
@@ -74,6 +77,7 @@ All code paths MUST be **fully reactive** using Kotlin coroutines and Flow to su
 The domain package (`com.shopnow.<context>/domain/`) MUST remain **100% framework-agnostic**. No Spring, R2DBC, JPA, or any infrastructure annotations allowed.
 
 **Rules:**
+
 - NO `@Entity`, `@Table`, `@Column`, `@Service`, `@Component` in domain classes
 - NO Spring or persistence framework imports in domain layer
 - Domain objects use **private constructors** + **factory methods** (e.g., `Order.create()`)
@@ -87,7 +91,8 @@ The domain package (`com.shopnow.<context>/domain/`) MUST remain **100% framewor
 The system is organized into **10 bounded contexts**, each with its own PostgreSQL schema. Contexts MUST NOT share database tables.
 
 **Bounded Contexts:**
-1. `catalog` - Products, categories, inventory
+
+1. `catalog` - P ry
 2. `identity` - Users, authentication, authorization
 3. `shopping` - Cart, wishlist, reviews
 4. `orders` - Order management, lifecycle
@@ -99,6 +104,7 @@ The system is organized into **10 bounded contexts**, each with its own PostgreS
 10. `audit` - Audit logging, activity tracking
 
 **Rules:**
+
 - Each context has its own schema in PostgreSQL
 - NEVER join tables across schemas
 - Context communication ONLY through domain events or API calls
@@ -112,6 +118,7 @@ The system is organized into **10 bounded contexts**, each with its own PostgreS
 State changes in aggregates MUST generate **Domain Events** for asynchronous communication between bounded contexts.
 
 **Rules:**
+
 - Events are **immutable records** named in past tense (e.g., `OrderConfirmedEvent`)
 - Events include: `eventId`, `occurredAt`, `aggregateId`, `aggregateType`, `eventType`
 - Aggregates register events via `registerEvent(event)`
@@ -125,6 +132,7 @@ State changes in aggregates MUST generate **Domain Events** for asynchronous com
 Tests MUST be written at all three layers: domain (unit), application (integration with mocks), and infrastructure (integration with real DB).
 
 **Rules:**
+
 - **Domain tests**: Pure unit tests, no dependencies, test aggregates and value objects
 - **Application tests**: Mock repositories/ports, test use case orchestration
 - **Infrastructure tests**: Use Testcontainers for PostgreSQL/Redis, test adapters
@@ -138,6 +146,7 @@ Tests MUST be written at all three layers: domain (unit), application (integrati
 Code MUST prioritize **declarative patterns** over imperative implementations to maximize readability, type safety, and maintainability.
 
 **Rules:**
+
 - **Repository Queries**: Use type-safe DSL instead of raw SQL strings
 - **Domain Rules**: Use Specification Pattern instead of scattered if/else logic
 - **Command/Query Construction**: Use Builder DSL for complex objects
@@ -147,6 +156,7 @@ Code MUST prioritize **declarative patterns** over imperative implementations to
 **Application Areas:**
 
 1. **Repository Layer (Infrastructure)**
+
    ```kotlin
    // ✅ GOOD: Declarative DSL
    val products = productRepository.findBy {
@@ -162,6 +172,7 @@ Code MUST prioritize **declarative patterns** over imperative implementations to
    ```
 
 2. **Domain Specifications (Domain Layer)**
+
    ```kotlin
    // ✅ GOOD: Specification Pattern
    val eligibleForDiscount = Active and MinPrice(100.bd) and InStock
@@ -172,6 +183,7 @@ Code MUST prioritize **declarative patterns** over imperative implementations to
    ```
 
 3. **Command Builders (Application Layer)**
+
    ```kotlin
    // ✅ GOOD: Builder DSL
    val command = createProduct {
@@ -194,6 +206,7 @@ Code MUST prioritize **declarative patterns** over imperative implementations to
    ```
 
 **When Imperative is Acceptable:**
+
 - Trivial CRUD operations where DSL adds no value
 - Performance-critical code paths where DSL overhead is measurable
 - Third-party library integration that doesn't support declarative APIs
@@ -208,6 +221,7 @@ Code MUST prioritize **declarative patterns** over imperative implementations to
 **Rule:** All persistence MUST go through repository interfaces defined in domain, implemented in infrastructure using R2DBC.
 
 **Implementation:**
+
 - Interface in `domain/repository/` (e.g., `OrderRepository`)
 - Implementation in `infrastructure/persistence/` (e.g., `R2DBCOrderRepository`)
 - Use `DatabaseClient` for reactive queries
@@ -218,6 +232,7 @@ Code MUST prioritize **declarative patterns** over imperative implementations to
 **Rule:** Use Kotlin `data class` or Java records for immutable, self-validating value objects.
 
 **Requirements:**
+
 - Immutable (all properties `val`)
 - Self-validating in constructor (throw exception if invalid)
 - Examples: `Money`, `Email`, `Address`, `Password`
@@ -228,6 +243,7 @@ Code MUST prioritize **declarative patterns** over imperative implementations to
 **Rule:** Aggregates MUST use private constructors with static factory methods for creation.
 
 **Pattern:**
+
 ```kotlin
 class Order private constructor(...) {
     companion object {
@@ -247,11 +263,13 @@ class Order private constructor(...) {
 **Naming:** `V{number}__{context}__{description}.sql`
 
 **Examples:**
+
 - `V1__create_all_schemas.sql`
 - `V2__catalog__create_tables.sql`
 - `V3__identity__create_tables.sql`
 
 **Requirements:**
+
 - Always prefix table names with schema (e.g., `catalog.products`)
 - Never cross-reference tables across schemas
 
@@ -290,18 +308,22 @@ com.shopnow.<context>/
 ### Anti-Patterns to Avoid
 
 **Anemic Domain Model:**
+
 - ❌ BAD: `order.setStatus("CONFIRMED")`
 - ✅ GOOD: `order.confirm()`
 
 **Framework Leakage:**
+
 - ❌ BAD: `@Entity` in domain layer
 - ✅ GOOD: Clean domain, `@Table` only in infrastructure entities
 
 **Direct DB Access:**
+
 - ❌ BAD: Use `EntityManager` in application service
 - ✅ GOOD: Use `OrderRepository` interface
 
 **Cross-Context Joins:**
+
 - ❌ BAD: JOIN `catalog.products` with `orders.order_items` across schemas
 - ✅ GOOD: Use events or API calls between contexts
 
@@ -340,6 +362,7 @@ com.shopnow.<context>/
 ### Runtime Guidance
 
 For detailed implementation guidance during development, refer to:
+
 - `CLAUDE.md` - Claude Code agent instructions
 - `docs/Arquitectura-hexagonal-parte1.md` through `parte5.md` - Architecture guide
 - `.specify/templates/` - Speckit workflow templates

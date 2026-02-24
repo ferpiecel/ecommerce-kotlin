@@ -2,53 +2,43 @@ package com.shopnow.catalog.application.usecase
 
 import com.shopnow.catalog.application.command.CreateProductCommand
 import com.shopnow.catalog.domain.model.Product
+import com.shopnow.catalog.domain.model.SKU
+import com.shopnow.catalog.domain.model.Slug
 import com.shopnow.catalog.domain.repository.ProductRepository
 import com.shopnow.shared.kernel.domain.BusinessRuleViolationException
 import com.shopnow.shared.kernel.domain.valueobject.Money
 import org.springframework.stereotype.Service
 import java.util.*
 
-/**
- * Create Product Use Case
- *
- * Application service that orchestrates product creation.
- */
 @Service
 class CreateProductUseCase(
-    private val productRepository: ProductRepository
+    private val productRepository: ProductRepository,
+    private val eventPublisher: com.shopnow.shared.kernel.domain.EventPublisher? = null
 ) {
     suspend fun execute(command: CreateProductCommand): UUID {
-        // Business rule: SKU must be unique
-        if (productRepository.existsBySku(command.sku)) {
-            throw BusinessRuleViolationException(
-                "UniqueSKU",
-                "Product with SKU '${command.sku}' already exists"
-            )
+        val sku = SKU.of(command.sku)
+        val slug = if (command.slug != null) Slug(command.slug) else Slug.fromName(command.name)
+
+        if (productRepository.existsBySku(sku.value)) {
+            throw BusinessRuleViolationException("UniqueSKU", "Product with SKU '${sku.value}' already exists")
         }
 
-        // Business rule: Slug must be unique
-        if (productRepository.existsBySlug(command.slug)) {
-            throw BusinessRuleViolationException(
-                "UniqueSlug",
-                "Product with slug '${command.slug}' already exists"
-            )
+        if (productRepository.existsBySlug(slug.value)) {
+            throw BusinessRuleViolationException("UniqueSlug", "Product with slug '${slug.value}' already exists")
         }
-
-        val price = Money.of(command.price, command.currency)
 
         val product = Product.create(
-            sku = command.sku,
+            sku = sku,
             name = command.name,
             description = command.description,
-            price = price,
+            price = Money.of(command.price, command.currency),
             initialStock = command.initialStock,
             categoryId = command.categoryId,
-            slug = command.slug
+            slug = slug
         )
 
-        val savedProduct = productRepository.save(product)
-
-        // Domain events will be published by infrastructure layer
-        return savedProduct.id
+        val saved = productRepository.save(product)
+        eventPublisher?.publish(saved.pullDomainEvents())
+        return saved.id
     }
 }
